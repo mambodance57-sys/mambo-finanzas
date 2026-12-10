@@ -183,3 +183,56 @@ describe('hoja de registro', () => {
     expect($('#entry-sheet').hidden).toBe(true);
   });
 });
+
+describe('teclado en pantalla', () => {
+  const tap = (...keys) => keys.forEach((k) => $(`.key[data-key="${k}"]`).click());
+  const amount = () => $('#entry-amount').value;
+
+  it('arma el monto con dígitos, un solo punto y máximo 2 decimales', () => {
+    openEntry();
+    tap('1', '2', '.', '5', '.', '0', '9');
+    expect(amount()).toBe('12.50');
+  });
+
+  it('el punto al inicio da 0. y el cero inicial no se acumula', () => {
+    openEntry();
+    tap('.', '5');
+    expect(amount()).toBe('0.5');
+    $('#entry-amount').value = '';
+    tap('0', '7');
+    expect(amount()).toBe('7');
+  });
+
+  it('borrar quita el último carácter y no falla con el campo vacío', () => {
+    openEntry();
+    tap('4', '5', 'back');
+    expect(amount()).toBe('4');
+    tap('back', 'back');
+    expect(amount()).toBe('');
+  });
+
+  it('limita el largo para no desbordar la pantalla', () => {
+    openEntry();
+    tap(...'1234567890123'.split(''));
+    expect(amount()).toBe('123456789');
+  });
+
+  it('el monto del teclado se guarda: 3 toques de teclado + categoría + guardar', async () => {
+    openEntry();
+    await waitCats(8);
+    cats()[3].click();
+    tap('1', '2', '5');
+    $('#entry-save').click();
+    await vi.waitFor(async () => expect(await dbGetAll('transactions')).toHaveLength(1));
+    expect((await dbGetAll('transactions'))[0].amount).toBe(125);
+  });
+
+  it('los atajos de Inicio abren directo en Ingreso o Gasto', async () => {
+    openEntry({ type: 'income' });
+    expect($('#entry-types [data-type="income"]').getAttribute('aria-pressed')).toBe('true');
+    await waitCats(7); // Personal tiene 7 categorías de ingreso
+    closeEntry();
+    openEntry();
+    expect($('#entry-types [data-type="expense"]').getAttribute('aria-pressed')).toBe('true');
+  });
+});

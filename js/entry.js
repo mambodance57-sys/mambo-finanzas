@@ -3,6 +3,7 @@ import { WALLETS, WALLET_IDS, getCategoriesByType } from './categories.js';
 import { createTransaction } from './transactions.js';
 import { capturePhoto, compressImage } from './photos.js';
 import { localDate } from './format.js';
+import { icon } from './icons.js';
 
 const WALLET_KEY = 'mf.wallet';
 
@@ -32,52 +33,77 @@ export function initEntry() {
   state = { wallet: savedWallet(), type: 'expense', categoryId: null, photo: null };
   ui = {
     wallets: h('div', { class: 'seg', id: 'entry-wallets' }, WALLETS.map((w) =>
-      h('button', { type: 'button', 'data-wallet': w.name, onclick: () => setWallet(w.name) }, `${w.icon} ${w.name}`))),
+      h('button', { type: 'button', 'data-wallet': w.name, onclick: () => setWallet(w.name) }, w.name))),
     types: h('div', { class: 'seg', id: 'entry-types' }, [['expense', 'Gasto'], ['income', 'Ingreso']].map(([t, label]) =>
       h('button', { type: 'button', 'data-type': t, onclick: () => setType(t) }, label))),
-    amount: h('input', { id: 'entry-amount', inputmode: 'decimal', placeholder: '0.00', autocomplete: 'off', 'aria-label': 'Monto en quetzales' }),
+    // inputmode none: el teclado del iPhone no se abre; se usa el teclado de abajo (el físico sigue funcionando)
+    amount: h('input', { id: 'entry-amount', inputmode: 'none', placeholder: '0', autocomplete: 'off', 'aria-label': 'Monto en quetzales' }),
     cats: h('div', { id: 'entry-cats', class: 'cat-grid' }),
-    desc: h('input', { id: 'entry-desc', placeholder: 'Descripción (opcional)', maxlength: 120, autocomplete: 'off' }),
+    desc: h('input', { id: 'entry-desc', placeholder: 'Nota', 'aria-label': 'Nota (opcional)', maxlength: 120, autocomplete: 'off' }),
     date: h('input', { id: 'entry-date', type: 'date', 'aria-label': 'Fecha' }),
-    photo: h('button', { id: 'entry-photo', type: 'button', class: 'ghost', onclick: onPhoto }, '📷 Foto'),
+    photoLabel: h('span', { class: 'sr-only' }, 'Foto'),
+    photo: h('button', { id: 'entry-photo', type: 'button', class: 'ghost', 'aria-pressed': 'false', 'aria-label': 'Foto del recibo', onclick: onPhoto }),
+    keypad: h('div', { class: 'keypad', role: 'group', 'aria-label': 'Teclado numérico' },
+      ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'].map((k) =>
+        h('button', { type: 'button', class: 'key', 'data-key': k, 'aria-label': k === 'back' ? 'Borrar' : k === '.' ? 'Punto decimal' : k, onclick: () => press(k) },
+          k === 'back' ? icon('backspace', 24) : k))),
     error: h('p', { id: 'entry-error', class: 'error', role: 'alert' }),
     save: h('button', { id: 'entry-save', type: 'button', class: 'primary', onclick: save }, 'Guardar'),
   };
+  ui.photo.append(icon('camera', 22), ui.photoLabel);
   sheet.replaceChildren(
     h('div', { class: 'sheet-backdrop', onclick: closeEntry }),
     h('div', { class: 'sheet-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Nuevo movimiento' },
       h('header', {},
         h('h2', {}, 'Nuevo movimiento'),
-        h('button', { id: 'entry-close', type: 'button', class: 'icon-btn', 'aria-label': 'Cerrar', onclick: closeEntry }, '✕')),
-      ui.wallets,
-      ui.types,
+        h('button', { id: 'entry-close', type: 'button', class: 'icon-btn', 'aria-label': 'Cerrar', onclick: closeEntry }, icon('x', 20))),
+      h('div', { class: 'sheet-pair' }, ui.wallets, ui.types),
       h('label', { class: 'amount-field' }, h('span', {}, 'Q'), ui.amount),
       ui.cats,
-      ui.desc,
-      h('div', { class: 'row' }, ui.date, ui.photo),
+      ui.keypad,
+      h('div', { class: 'details' }, ui.date, ui.desc, ui.photo),
       ui.error,
       ui.save),
   );
-  document.getElementById('fab').addEventListener('click', openEntry);
+  document.getElementById('fab').addEventListener('click', () => openEntry());
 }
 
-export function openEntry() {
-  state = { wallet: savedWallet(), type: 'expense', categoryId: null, photo: null };
+// openEntry({ type: 'income' }) abre directo en ingreso (atajos de Inicio).
+export function openEntry({ type = 'expense' } = {}) {
+  state = { wallet: savedWallet(), type, categoryId: null, photo: null };
   ui.amount.value = '';
   ui.desc.value = '';
   ui.date.value = localDate();
   ui.error.textContent = '';
-  ui.photo.textContent = '📷 Foto';
+  setPhotoLabel(false);
   ui.save.disabled = false;
   paint();
   sheet.hidden = false;
   document.body.classList.add('sheet-open');
-  ui.amount.focus();
+  ui.amount.focus({ preventScroll: true });
 }
 
 export function closeEntry() {
   sheet.hidden = true;
   document.body.classList.remove('sheet-open');
+}
+
+// Teclado en pantalla: dígitos, un solo punto y máximo 2 decimales.
+function press(k) {
+  let v = ui.amount.value;
+  if (k === 'back') v = v.slice(0, -1);
+  else if (k === '.') {
+    if (!v.includes('.')) v = (v || '0') + '.';
+  } else if (v.includes('.') ? v.split('.')[1].length < 2 : v.length < 9) {
+    v = v === '0' ? k : v + k;
+  }
+  ui.amount.value = v;
+  ui.error.textContent = '';
+}
+
+function setPhotoLabel(ready) {
+  ui.photo.setAttribute('aria-pressed', String(ready));
+  ui.photoLabel.textContent = ready ? 'Foto lista (toca para quitar)' : 'Foto';
 }
 
 function setWallet(name) {
@@ -120,14 +146,14 @@ function pick(id) {
 async function onPhoto() {
   if (state.photo) {
     state.photo = null;
-    ui.photo.textContent = '📷 Foto';
+    setPhotoLabel(false);
     return;
   }
   try {
     const file = await capturePhoto();
     if (!file) return;
     state.photo = await compressImage(file);
-    ui.photo.textContent = '📎 Foto lista (toca para quitar)';
+    setPhotoLabel(true);
   } catch (err) {
     ui.error.textContent = `No se pudo procesar la foto: ${err.message}`;
   }

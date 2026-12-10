@@ -2,8 +2,11 @@ import { h } from './dom.js';
 import { WALLETS, seedCategories } from './categories.js';
 import { getMonthlyReport } from './reports.js';
 import { formatQ, MONTHS } from './format.js';
-import { initEntry } from './entry.js';
-import { renderHistory } from './history.js';
+import { initEntry, openEntry } from './entry.js';
+import { renderHistory, row } from './history.js';
+import { dbGetAll } from './db.js';
+import { getTransactions } from './transactions.js';
+import { icon, paintIcons } from './icons.js';
 import { renderReport } from './report-ui.js';
 import { renderSettings } from './settings.js';
 import { getUser } from './supabase.js';
@@ -41,22 +44,50 @@ export function wireNav() {
 
 export async function renderHome() {
   const now = new Date();
-  const cards = await Promise.all(
-    WALLETS.map(async (w) => {
-      const r = await getMonthlyReport(now.getFullYear(), now.getMonth() + 1, w.id);
-      return h('article', { class: 'wallet-card', 'data-wallet': w.name },
-        h('h2', {}, `${w.icon} ${w.name}`),
-        h('dl', {},
-          line('income', 'Ingresos', r.totalIncome),
-          line('expense', 'Gastos', r.totalExpense),
-          line('balance', 'Balance', r.balance)));
-    }),
-  );
+  const [reports, cats, txs] = await Promise.all([
+    Promise.all(WALLETS.map((w) => getMonthlyReport(now.getFullYear(), now.getMonth() + 1, w.id))),
+    dbGetAll('categories'),
+    getTransactions({}),
+  ]);
+  const sum = (k) => reports.reduce((s, r) => s + Math.round(r[k] * 100), 0) / 100; // en centavos: sin errores de coma flotante
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  const walletName = new Map(WALLETS.map((w) => [w.id, w.name]));
+
   document.getElementById('home-cards').replaceChildren(
     h('p', { class: 'month-label' }, `${MONTHS[now.getMonth()]} ${now.getFullYear()}`),
-    ...cards,
+    h('section', { class: 'hero', 'aria-label': 'Balance del mes' },
+      h('span', { class: 'hero-label' }, 'Balance del mes'),
+      h('strong', { class: 'hero-amount' }, formatQ(sum('balance'))),
+      h('div', { class: 'hero-stats' },
+        stat('arrow-down', 'Ingresos', sum('totalIncome')),
+        stat('arrow-up', 'Gastos', sum('totalExpense')))),
+    h('div', { class: 'actions' },
+      action('arrow-up', 'Gasto', () => openEntry({ type: 'expense' })),
+      action('arrow-down', 'Ingreso', () => openEntry({ type: 'income' })),
+      action('chart-bar', 'Reporte', () => navigate('report'))),
+    h('div', { class: 'wallets' },
+      WALLETS.map((w, i) =>
+        h('article', { class: 'wallet-card', 'data-wallet': w.name },
+          h('h2', {}, w.name),
+          h('dl', {},
+            line('income', 'Ingresos', reports[i].totalIncome),
+            line('expense', 'Gastos', reports[i].totalExpense),
+            line('balance', 'Balance', reports[i].balance))))),
+    h('div', { class: 'section-head' },
+      h('h2', {}, 'Movimientos recientes'),
+      h('button', { type: 'button', class: 'link', onclick: () => navigate('history') }, 'Ver todo')),
+    h('ul', { class: 'tx-list', id: 'home-recent' },
+      txs.length
+        ? txs.slice(0, 5).map((t) => row(t, byId.get(t.category_id), walletName.get(t.wallet_id)))
+        : [h('li', { class: 'empty' }, 'Aún no hay movimientos. Toca + para registrar el primero.')]),
   );
 }
+
+const stat = (ico, label, amount) =>
+  h('div', { class: 'hero-stat' }, icon(ico, 28), h('span', {}, label, h('b', {}, formatQ(amount))));
+
+const action = (ico, label, onclick) =>
+  h('button', { type: 'button', class: 'action', onclick }, h('span', { class: 'circle' }, icon(ico, 24)), h('span', {}, label));
 
 const line = (cls, label, amount) =>
   h('div', { class: `${cls} ${cls === 'balance' ? (amount < 0 ? 'negative' : 'positive') : ''}`.trim() },
@@ -91,6 +122,7 @@ async function registerServiceWorker() {
 let listening = false;
 
 export async function initApp() {
+  paintIcons();
   wireNav();
   initEntry();
   if (!listening) {

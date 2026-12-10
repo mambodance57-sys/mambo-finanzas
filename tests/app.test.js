@@ -144,3 +144,33 @@ describe('initApp', () => {
     await vi.waitFor(() => expect(reg.sync.register).toHaveBeenCalledWith('sync-transactions'));
   });
 });
+
+describe('renderHome: balance y recientes', () => {
+  it('el balance héroe suma ambas billeteras y muestra ingresos y gastos del mes', async () => {
+    await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: SEED_CATEGORIES[23].id, type: 'expense', amount: 30.1 });
+    await createTransaction({ wallet_id: WALLET_IDS.Academia, category_id: SEED_CATEGORIES[0].id, type: 'income', amount: 1500.2 });
+    await renderHome();
+    expect($('.hero-amount').textContent).toBe('Q1,470.10');
+    expect($('.hero-stats').textContent).toContain('Q1,500.20');
+    expect($('.hero-stats').textContent).toContain('Q30.10');
+  });
+
+  it('lista los 5 movimientos más recientes y trae el aviso si no hay ninguno', async () => {
+    await renderHome();
+    expect($('#home-recent').textContent).toContain('Aún no hay movimientos');
+    for (let d = 1; d <= 7; d++) {
+      await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: SEED_CATEGORIES[23].id, type: 'expense', amount: d, date: `2026-12-0${d}` });
+    }
+    await renderHome();
+    const rows = [...document.querySelectorAll('#home-recent li.tx')];
+    expect(rows).toHaveLength(5);
+    expect(rows[0].querySelector('.amount').textContent).toBe('-Q7.00');
+  });
+
+  it('Inicio trae los atajos Gasto e Ingreso', async () => {
+    await renderHome();
+    const [gasto, ingreso] = [...document.querySelectorAll('.actions .action')];
+    expect(gasto.textContent).toContain('Gasto');
+    expect(ingreso.textContent).toContain('Ingreso');
+  });
+});

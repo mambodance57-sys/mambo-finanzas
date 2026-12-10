@@ -2,6 +2,7 @@ import { h } from './dom.js';
 import { WALLETS, WALLET_IDS } from './categories.js';
 import { getMonthlyReport } from './reports.js';
 import { formatQ, MONTHS } from './format.js';
+import { icon } from './icons.js';
 
 const now = new Date();
 const view = { year: now.getFullYear(), month: now.getMonth() + 1, wallet: '' }; // wallet: '' | 'Personal' | 'Academia'
@@ -19,23 +20,51 @@ function step(delta) {
   return draw();
 }
 
+// Ingresos y gastos de los 6 meses que terminan en el mes visto.
+async function lastMonths(year, month) {
+  const out = [];
+  for (let i = 5; i >= 0; i--) {
+    const m = month - 1 - i;
+    const y = year + Math.floor(m / 12);
+    const mo = ((m % 12) + 12) % 12 + 1;
+    const r = await getMonthlyReport(y, mo, WALLET_IDS[view.wallet]);
+    out.push({ label: MONTHS[mo - 1].slice(0, 3), income: r.totalIncome, expense: r.totalExpense });
+  }
+  return out;
+}
+
+function trend(data) {
+  const max = Math.max(...data.flatMap((d) => [d.income, d.expense]), 1);
+  const bar = (kind, v) => h('i', { class: kind, style: `height:${Math.max((v / max) * 100, 2.5)}%`, title: `${kind === 'income' ? 'Ingresos' : 'Gastos'}: ${formatQ(v)}` });
+  return h('section', { class: 'trend', 'aria-label': 'Ingresos y gastos de los últimos 6 meses' },
+    h('h3', {}, 'Últimos 6 meses'),
+    h('div', { class: 'trend-cols' },
+      data.map((d, i) =>
+        h('div', { class: `trend-col${i === data.length - 1 ? ' now' : ''}` },
+          h('div', { class: 'trend-bars' }, bar('income', d.income), bar('expense', d.expense)),
+          h('small', {}, d.label)))),
+    h('div', { class: 'trend-key' }, h('span', { class: 'income' }, 'Ingresos'), h('span', { class: 'expense' }, 'Gastos')));
+}
+
 async function draw() {
   const { year, month } = view;
   const r = await getMonthlyReport(year, month, WALLET_IDS[view.wallet]);
   const empty = r.totalIncome === 0 && r.totalExpense === 0;
+  const history = empty ? null : await lastMonths(year, month);
 
   document.getElementById('report-content').replaceChildren(
     h('div', { class: 'month-nav' },
-      h('button', { type: 'button', 'data-step': '-1', 'aria-label': 'Mes anterior', onclick: () => step(-1) }, '←'),
+      h('button', { type: 'button', 'data-step': '-1', 'aria-label': 'Mes anterior', onclick: () => step(-1) }, icon('caret-left', 20)),
       h('h2', { class: 'report-title' }, `${MONTHS[month - 1]} ${year}`),
-      h('button', { type: 'button', 'data-step': '1', 'aria-label': 'Mes siguiente', onclick: () => step(1) }, '→')),
-    h('div', { class: 'seg' },
+      h('button', { type: 'button', 'data-step': '1', 'aria-label': 'Mes siguiente', onclick: () => step(1) }, icon('caret-right', 20))),
+    h('div', { class: 'seg report-wallets' },
       [['', 'Todas'], ...WALLETS.map((w) => [w.name, w.name])].map(([name, label]) =>
         h('button', { type: 'button', 'data-wallet': name, 'aria-pressed': String(view.wallet === name), onclick: () => ((view.wallet = name), draw()) }, label))),
     h('div', { class: 'cards' },
       card('income', 'Ingresos', r.totalIncome, delta(r.totalIncome, r.comparison.prevIncome, true)),
       card('expense', 'Gastos', r.totalExpense, delta(r.totalExpense, r.comparison.prevExpense, false)),
       card('balance', 'Balance', r.balance)),
+    history ? trend(history) : null,
     h('div', { class: 'breakdown' },
       empty
         ? h('p', { class: 'empty' }, 'No hay movimientos este mes')

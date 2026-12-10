@@ -4,6 +4,7 @@ import { dbGetAll } from './db.js';
 import { getTransactions } from './transactions.js';
 import { getReceiptUrl } from './photos.js';
 import { formatQ, localDate } from './format.js';
+import { icon } from './icons.js';
 
 const defaults = () => ({ wallet: '', month: localDate().slice(0, 7), category: '' });
 let state = defaults();
@@ -31,7 +32,7 @@ export async function renderHistory(filters) {
     WALLETS.map((w) => h('option', { value: w.id, selected: w.id === state.wallet }, w.name)));
   const month = h('input', { type: 'month', name: 'month', value: state.month, 'aria-label': 'Mes', onchange: again });
   const catSel = h('select', { name: 'category', 'aria-label': 'Categoría', onchange: again },
-    h('option', { value: '' }, 'Todas las categorías'),
+    h('option', { value: '' }, 'Categorías'),
     shown.map((c) =>
       h('option', { value: c.id, selected: c.id === state.category },
         `${c.icon} ${c.name}${state.wallet ? '' : ` · ${walletName.get(c.wallet_id) ?? ''}`}`)));
@@ -44,17 +45,19 @@ export async function renderHistory(filters) {
   );
 }
 
-function row(t, cat, wallet) {
+// Una fila de movimiento; también la usa Inicio para los recientes.
+export function row(t, cat, wallet) {
   return h('li', { class: 'tx' },
-    h('span', { class: 'dot', 'data-wallet': wallet ?? '', title: wallet ?? '' }),
+    h('span', { class: 'avatar', 'aria-hidden': 'true' }, cat?.icon ?? '•',
+      h('span', { class: 'dot', 'data-wallet': wallet ?? '', title: wallet ?? '' })),
     h('div', { class: 'tx-main' },
-      h('span', { class: 'tx-cat' }, cat ? `${cat.icon} ${cat.name}` : 'Sin categoría'),
+      h('span', { class: 'tx-cat' }, cat ? cat.name : 'Sin categoría'),
       t.description ? h('span', { class: 'desc' }, t.description) : null),
     h('div', { class: 'tx-side' },
       h('span', { class: `amount ${t.type}` }, `${t.type === 'income' ? '+' : '-'}${formatQ(t.amount)}`),
       h('span', { class: 'date' }, t.date)),
     t.receipt_url
-      ? h('button', { type: 'button', class: 'receipt', title: 'Ver recibo', 'aria-label': 'Ver recibo', onclick: (e) => openReceipt(e.currentTarget, t.receipt_url) }, '📎')
+      ? h('button', { type: 'button', class: 'receipt', title: 'Ver recibo', 'aria-label': 'Ver recibo', onclick: (e) => openReceipt(e.currentTarget, t.receipt_url) }, icon('paperclip', 20))
       : null);
 }
 
@@ -67,7 +70,7 @@ async function openReceipt(btn, path) {
     else location.href = url;
   } catch (err) {
     win?.close();
-    btn.textContent = '⚠️';
+    btn.replaceChildren(icon('warning', 20));
     btn.title = `No se pudo abrir el recibo: ${err.message}`;
   }
 }

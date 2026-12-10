@@ -92,3 +92,30 @@ describe('renderReport', () => {
     expect(document.querySelectorAll('.bar-row')).toHaveLength(0);
   });
 });
+
+describe('tendencia de 6 meses', () => {
+  it('dibuja 6 columnas que terminan en el mes visto, con alturas proporcionales', async () => {
+    await add({ date: '2026-12-10', amount: 100 });
+    await add({ date: '2026-09-10', amount: 50 });
+    await renderReport(2026, 12);
+    const cols = [...document.querySelectorAll('.trend-col')];
+    expect(cols.map((c) => c.querySelector('small').textContent)).toEqual(['Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']);
+    const expense = (i) => cols[i].querySelector('i.expense').style.height;
+    expect(expense(5)).toBe('100%');
+    expect(expense(2)).toBe('50%');
+    expect(expense(0)).toBe('2.5%'); // sin datos: una barra mínima, no desaparece
+  });
+
+  it('cruza el cambio de año sin saltarse meses', async () => {
+    await add({ date: '2026-02-10', amount: 10 });
+    await renderReport(2026, 2);
+    const labels = [...document.querySelectorAll('.trend-col small')].map((s) => s.textContent);
+    expect(labels).toEqual(['Sep', 'Oct', 'Nov', 'Dic', 'Ene', 'Feb']);
+  });
+
+  it('sin movimientos no hay gráfica, solo el aviso', async () => {
+    await renderReport(2026, 12);
+    expect(document.querySelector('.trend')).toBeNull();
+    expect(text('#report-content')).toContain('No hay movimientos este mes');
+  });
+});

@@ -13,8 +13,8 @@ describe('manifest e iconos', () => {
     expect(manifest.display).toBe('standalone');
     expect(manifest.start_url).toBe('./');
     expect(manifest.lang).toBe('es');
-    expect(manifest.background_color).toBe('#0a1628');
-    expect(manifest.theme_color).toBe('#0a1628');
+    expect(manifest.background_color).toBe('#0b0f17');
+    expect(manifest.theme_color).toBe('#0b0f17');
   });
 
   it.each([192, 512])('icono de %spx existe, es PNG y tiene ese tamaño', (size) => {
