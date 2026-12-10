@@ -1,6 +1,14 @@
-import { dbPut, dbGet, dbGetAll, dbDelete, dbGetUnsynced, dbMarkSynced } from '../js/db.js';
+import { dbPut, dbPutMany, dbGet, dbGetAll, dbDelete, dbGetUnsynced, dbMarkSynced } from '../js/db.js';
 
 describe('db', () => {
+  it('dbPutMany guarda muchos registros en una sola transacción', async () => {
+    const recs = Array.from({ length: 50 }, (_, i) => ({ id: `r${i}` }));
+    await dbPutMany('transactions', recs);
+    expect(await dbGetAll('transactions')).toHaveLength(50);
+    await dbPutMany('transactions', []); // vacío no rompe
+    expect(await dbGetAll('transactions')).toHaveLength(50);
+  });
+
   it('dbPut devuelve el id y dbGet recupera el registro', async () => {
     const id = await dbPut('transactions', { id: 'a', amount: 5 });
     expect(id).toBe('a');

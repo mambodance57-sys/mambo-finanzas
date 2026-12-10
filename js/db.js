@@ -24,6 +24,17 @@ async function run(store, mode, fn) {
 }
 
 export const dbPut = (store, rec) => run(store, 'readwrite', (o) => o.put(rec));
+// Muchos registros en una sola transacción (bajar miles de filas una a una sería lento).
+export async function dbPutMany(store, recs) {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const o = tx.objectStore(store);
+    recs.forEach((r) => o.put(r));
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+}
 export const dbGet = (store, id) => run(store, 'readonly', (o) => o.get(id));
 export const dbGetAll = (store) => run(store, 'readonly', (o) => o.getAll());
 export const dbDelete = (store, id) => run(store, 'readwrite', (o) => o.delete(id));
