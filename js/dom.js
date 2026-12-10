@@ -1,4 +1,4 @@
-// Construye elementos sin innerHTML: los strings hijos siempre son texto (seguro con datos del usuario).
+// Construye elementos sin interpretar HTML: los strings hijos siempre son texto (seguro con datos del usuario).
 // h('button', { class: 'x', onclick: fn, 'data-id': 3 }, 'Texto', otroNodo)
 export function h(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
