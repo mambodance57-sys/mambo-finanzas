@@ -1,0 +1,17 @@
+{
+  "name": "mambo-finanzas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PWA de control de gastos e ingresos (Personal y Academia) para Mambo Dance Academy",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.1.0",
+    "vitest": "^5.1.2"
+  }
+}
