@@ -116,6 +116,27 @@ describe('transactions', () => {
     await expect(as(B, () => insertTx(A))).rejects.toThrow(/row-level security/i);
   });
 
+  describe('upsert (así sube la app: reintentar debe ser seguro)', () => {
+    const ID = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+    const upsert = (amount) =>
+      db.exec(`insert into public.transactions (id, wallet_id, category_id, type, amount, date)
+        values ('${ID}', '${WALLET_IDS.Personal}', '${CAT}', 'expense', ${amount}, '2026-12-01')
+        on conflict (id) do update set amount = excluded.amount`);
+
+    it('el dueño puede reenviar la misma fila sin duplicarla', async () => {
+      await as(A, () => upsert(10));
+      await as(A, () => upsert(12));
+      const { rows } = await db.query('select amount::float a, user_id from public.transactions');
+      expect(rows).toEqual([{ a: 12, user_id: A }]);
+    });
+
+    it('otro usuario no puede pisar un id ajeno', async () => {
+      await as(A, () => upsert(10));
+      await expect(as(B, () => upsert(999))).rejects.toThrow(/row-level security/i);
+      expect((await db.query('select amount::float a from public.transactions')).rows).toEqual([{ a: 10 }]);
+    });
+  });
+
   it('anon no ve nada', async () => {
     await expect(as('', () => db.query('select * from public.transactions'), 'anon')).rejects.toThrow(/permission denied/i);
   });
