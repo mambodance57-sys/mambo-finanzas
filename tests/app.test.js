@@ -66,8 +66,6 @@ describe('navigate', () => {
 
 describe('renderHome', () => {
   it('muestra las tarjetas Personal y Academia con el balance del mes', async () => {
-    const today = new Date().toISOString(); // solo para el formato; abajo se usa fecha local
-    void today;
     await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: SEED_CATEGORIES[23].id, type: 'expense', amount: 30 });
     await createTransaction({ wallet_id: WALLET_IDS.Academia, category_id: SEED_CATEGORIES[0].id, type: 'income', amount: 1500 });
     await createTransaction({ wallet_id: WALLET_IDS.Academia, category_id: SEED_CATEGORIES[7].id, type: 'expense', amount: 500 });

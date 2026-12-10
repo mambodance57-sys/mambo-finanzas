@@ -61,7 +61,6 @@ afterEach(() => vi.restoreAllMocks());
 describe('isOnline', () => {
   it('refleja navigator.onLine', () => {
     expect(isOnline()).toBe(true);
-    navigator.onLine; // eslint-disable-line no-unused-expressions
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     expect(isOnline()).toBe(false);
   });

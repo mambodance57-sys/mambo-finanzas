@@ -48,7 +48,7 @@ function row(t, cat, wallet) {
   return h('li', { class: 'tx' },
     h('span', { class: 'dot', 'data-wallet': wallet ?? '', title: wallet ?? '' }),
     h('div', { class: 'tx-main' },
-      h('span', { class: 'cat' }, cat ? `${cat.icon} ${cat.name}` : 'Sin categoría'),
+      h('span', { class: 'tx-cat' }, cat ? `${cat.icon} ${cat.name}` : 'Sin categoría'),
       t.description ? h('span', { class: 'desc' }, t.description) : null),
     h('div', { class: 'tx-side' },
       h('span', { class: `amount ${t.type}` }, `${t.type === 'income' ? '+' : '-'}${formatQ(t.amount)}`),

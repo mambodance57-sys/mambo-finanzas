@@ -79,6 +79,7 @@ input::placeholder { color: var(--text-muted); }
 .tx { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 12px; background: var(--surface); border-radius: var(--radius); padding: 12px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--w, var(--text-muted)); }
 .tx-main { display: grid; min-width: 0; }
+.tx-cat { font-weight: 600; }
 .tx-main .desc { color: var(--text-muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tx-side { display: grid; text-align: right; }
 .tx-side .date { color: var(--text-muted); font-size: 12px; }
@@ -122,7 +123,7 @@ input::placeholder { color: var(--text-muted); }
 #tabbar button { display: grid; justify-items: center; align-content: center; gap: 2px; height: var(--tabbar-h); font-size: 11px; font-weight: 600; color: var(--text-muted); }
 #tabbar button span:first-child { font-size: 20px; line-height: 1; }
 #tabbar button.active { color: var(--primary); }
-#fab { width: 56px; height: 56px; min-height: 56px; margin: 0 auto; transform: translateY(-14px); border-radius: 50%; background: var(--primary); color: #fff; font-size: 32px; font-weight: 600; line-height: 1; box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5); }
+#tabbar #fab { display: block; width: 56px; height: 56px; min-height: 56px; margin: 0 auto; transform: translateY(-14px); border-radius: 50%; background: var(--primary); color: #fff; font-size: 32px; font-weight: 600; line-height: 1; box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5); }
 
 /* Hoja de registro */
 #entry-sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }

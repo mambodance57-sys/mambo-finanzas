@@ -45,6 +45,16 @@ describe('index.html', () => {
   });
 });
 
+describe('estilos (errores vistos en el navegador real)', () => {
+  it('el botón + gana en especificidad a "#tabbar button" (si no, se ve sin signo)', () => {
+    expect(read('css/styles.css')).toMatch(/#tabbar #fab\s*\{/);
+  });
+
+  it('el historial no reutiliza la clase .cat de la cuadrícula de la hoja de registro', () => {
+    expect(read('js/history.js')).not.toMatch(/class:\s*'cat'/);
+  });
+});
+
 describe('código', () => {
   it('todos los import relativos apuntan a archivos que existen', () => {
     for (const f of jsFiles) {

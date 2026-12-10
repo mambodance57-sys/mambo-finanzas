@@ -1,11 +1,12 @@
 import { parseAmount, initEntry, openEntry, closeEntry } from '../js/entry.js';
+import { capturePhoto } from '../js/photos.js';
 import { loadIndex } from './dom.js';
 import { seedCategories, SEED_CATEGORIES, WALLET_IDS } from '../js/categories.js';
 import { dbGetAll } from '../js/db.js';
 
-const h = vi.hoisted(() => ({ photo: null, blob: null, capture: null }));
+const h = vi.hoisted(() => ({ photo: null, blob: null }));
 vi.mock('../js/photos.js', () => ({
-  capturePhoto: async () => h.photo,
+  capturePhoto: vi.fn(async () => h.photo),
   compressImage: async () => h.blob,
 }));
 
@@ -153,7 +154,7 @@ describe('hoja de registro', () => {
     cats()[3].click();
     $('#entry-amount').value = '45';
     $('#entry-photo').click();
-    await new Promise((r) => setTimeout(r, 0));
+    await vi.waitFor(() => expect(capturePhoto).toHaveBeenCalled());
     $('#entry-save').click();
     await vi.waitFor(async () => expect(await dbGetAll('transactions')).toHaveLength(1));
     expect((await dbGetAll('transactions'))[0]).not.toHaveProperty('_pendingPhoto');
