@@ -1,6 +1,6 @@
 // Service worker de MamboFinanzas: la app abre sin conexión.
 // Al publicar una versión nueva, sube el número de CACHE (así el shell se vuelve a descargar completo).
-const CACHE = 'mambo-finanzas-v2';
+const CACHE = 'mambo-finanzas-v4';
 const PREFIX = 'mambo-finanzas-';
 
 // Todo el shell. Si agregas un archivo a js/, agrégalo aquí (tests/sw.test.js falla si falta alguno).
@@ -12,7 +12,10 @@ const SHELL = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'js/app.js',
+  'js/budgets.js',
+  'js/category-form.js',
   'js/categories.js',
+  'js/chart.js',
   'js/db.js',
   'js/dom.js',
   'js/entry.js',
@@ -21,12 +24,14 @@ const SHELL = [
   'js/icons-data.js',
   'js/icons.js',
   'js/photos.js',
+  'js/prefs.js',
   'js/report-ui.js',
   'js/reports.js',
   'js/settings.js',
   'js/supabase.js',
   'js/sync.js',
   'js/transactions.js',
+  'js/ui.js',
 ];
 
 // Fuera de este origen solo se cachea lo necesario para abrir sin red: la librería y las fuentes.

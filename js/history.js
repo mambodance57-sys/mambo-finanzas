@@ -1,53 +1,50 @@
 import { h } from './dom.js';
-import { WALLETS } from './categories.js';
+import { WALLET_IDS, getCategoriesByWallet } from './categories.js';
 import { dbGetAll } from './db.js';
 import { getTransactions } from './transactions.js';
 import { getReceiptUrl } from './photos.js';
 import { formatQ, localDate } from './format.js';
 import { icon } from './icons.js';
+import { getScope } from './prefs.js';
+import { scopeBar } from './ui.js';
 
-const defaults = () => ({ wallet: '', month: localDate().slice(0, 7), category: '' });
+const defaults = () => ({ month: localDate().slice(0, 7), category: '' });
 let state = defaults();
 
 // filters: reemplaza los filtros (lo que falte vuelve a su valor por defecto; month '' = todos).
-// Sin argumento repinta con los filtros actuales.
+// Siempre se ve un solo libro: el activo (Personal o Academia). Sin argumento repinta con los filtros actuales.
 export async function renderHistory(filters) {
   if (filters) state = { ...defaults(), ...filters };
-  const cats = await dbGetAll('categories');
-  const shown = cats.filter((c) => !state.wallet || c.wallet_id === state.wallet);
+  const scope = getScope();
+  const wallet = WALLET_IDS[scope];
+  const shown = await getCategoriesByWallet(wallet);
   if (!shown.some((c) => c.id === state.category)) state.category = '';
   const txs = await getTransactions({
-    wallet_id: state.wallet || undefined,
+    wallet_id: wallet,
     category_id: state.category || undefined,
     from: state.month ? `${state.month}-01` : undefined,
     to: state.month ? `${state.month}-31` : undefined,
   });
 
-  const byId = new Map(cats.map((c) => [c.id, c]));
-  const walletName = new Map(WALLETS.map((w) => [w.id, w.name]));
-  const again = () => renderHistory({ wallet: sel.value, month: month.value, category: catSel.value });
+  const byId = new Map((await dbGetAll('categories')).map((c) => [c.id, c]));
+  const again = () => renderHistory({ month: month.value, category: catSel.value });
 
-  const sel = h('select', { name: 'wallet', 'aria-label': 'Billetera', onchange: again },
-    h('option', { value: '' }, 'Todas las billeteras'),
-    WALLETS.map((w) => h('option', { value: w.id, selected: w.id === state.wallet }, w.name)));
   const month = h('input', { type: 'month', name: 'month', value: state.month, 'aria-label': 'Mes', onchange: again });
   const catSel = h('select', { name: 'category', 'aria-label': 'Categoría', onchange: again },
     h('option', { value: '' }, 'Categorías'),
-    shown.map((c) =>
-      h('option', { value: c.id, selected: c.id === state.category },
-        `${c.icon} ${c.name}${state.wallet ? '' : ` · ${walletName.get(c.wallet_id) ?? ''}`}`)));
-  document.getElementById('history-filters').replaceChildren(sel, month, catSel);
+    shown.map((c) => h('option', { value: c.id, selected: c.id === state.category }, `${c.icon} ${c.name}`)));
+  document.getElementById('history-filters').replaceChildren(scopeBar(), month, catSel);
 
   document.getElementById('history-list').replaceChildren(
     ...(txs.length
-      ? txs.map((t) => row(t, byId.get(t.category_id), walletName.get(t.wallet_id)))
+      ? txs.map((t, i) => row(t, byId.get(t.category_id), scope, i))
       : [h('li', { class: 'empty' }, 'No hay registros')]),
   );
 }
 
 // Una fila de movimiento; también la usa Inicio para los recientes.
-export function row(t, cat, wallet) {
-  return h('li', { class: 'tx' },
+export function row(t, cat, wallet, i = 0) {
+  return h('li', { class: 'tx', style: `--i:${i}` },
     h('span', { class: 'avatar', 'aria-hidden': 'true' }, cat?.icon ?? '•',
       h('span', { class: 'dot', 'data-wallet': wallet ?? '', title: wallet ?? '' })),
     h('div', { class: 'tx-main' },

@@ -1,7 +1,9 @@
 import { navigate, wireNav, renderHome, initApp } from '../js/app.js';
 import { loadIndex } from './dom.js';
 import { createTransaction } from '../js/transactions.js';
-import { SEED_CATEGORIES, WALLET_IDS } from '../js/categories.js';
+import { SEED_CATEGORIES, WALLET_IDS, seedCategories } from '../js/categories.js';
+import { setScope } from '../js/prefs.js';
+import { setBudget } from '../js/budgets.js';
 import { dbGetAll } from '../js/db.js';
 
 const h = vi.hoisted(() => ({ user: null, online: true, push: null, pull: null, auto: null }));
@@ -23,6 +25,7 @@ const $ = (s) => document.querySelector(s);
 const visible = () => [...document.querySelectorAll('.screen')].filter((s) => !s.hidden).map((s) => s.id);
 
 beforeEach(() => {
+  localStorage.clear();
   loadIndex();
   h.user = { id: 'u1', email: 'a@b.c' };
   h.online = true;
@@ -65,18 +68,58 @@ describe('navigate', () => {
 });
 
 describe('renderHome', () => {
-  it('muestra las tarjetas Personal y Academia con el balance del mes', async () => {
+  beforeEach(async () => {
+    await seedCategories();
+  });
+
+  it('muestra solo el libro activo, con su balance del mes', async () => {
     await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: SEED_CATEGORIES[23].id, type: 'expense', amount: 30 });
     await createTransaction({ wallet_id: WALLET_IDS.Academia, category_id: SEED_CATEGORIES[0].id, type: 'income', amount: 1500 });
     await createTransaction({ wallet_id: WALLET_IDS.Academia, category_id: SEED_CATEGORIES[7].id, type: 'expense', amount: 500 });
     await renderHome();
-    const [personal, academia] = [...document.querySelectorAll('#home-cards .wallet-card')];
-    expect(personal.textContent).toContain('Personal');
-    expect(personal.querySelector('.expense').textContent).toContain('Q30.00');
-    expect(personal.querySelector('.balance').textContent).toContain('-Q30.00');
-    expect(academia.textContent).toContain('Academia');
-    expect(academia.querySelector('.income').textContent).toContain('Q1,500.00');
-    expect(academia.querySelector('.balance').textContent).toContain('Q1,000.00');
+    expect($('.hero-amount').textContent).toBe('Q30.00');
+    expect($('.hero-stats').textContent).toContain('-Q30.00');
+    expect($('.month-label').textContent).toContain('Personal');
+    setScope('Academia');
+    await renderHome();
+    expect($('.hero-amount').textContent).toBe('Q500.00');
+    expect($('.hero-stats').textContent).toContain('Q1,500.00');
+    expect($('.hero-stats').textContent).toContain('Q1,000.00');
+  });
+
+  it('el selector Personal | Academia cambia de libro y repinta', async () => {
+    await initApp();
+    await createTransaction({ wallet_id: WALLET_IDS.Academia, category_id: SEED_CATEGORIES[7].id, type: 'expense', amount: 77 });
+    await vi.waitFor(() => expect($('#home-cards [data-scope="Academia"]')).not.toBeNull());
+    $('#home-cards [data-scope="Academia"]').click();
+    await vi.waitFor(() => expect($('.hero-amount').textContent).toBe('Q77.00'));
+    expect($('#home-cards [data-scope="Academia"]').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('dibuja una cápsula por categoría con gasto y el límite marca el color', async () => {
+    const COMIDA = SEED_CATEGORIES[23].id;
+    await setBudget(COMIDA, 100);
+    await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: COMIDA, type: 'expense', amount: 70 });
+    await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: SEED_CATEGORIES[24].id, type: 'expense', amount: 10 });
+    await renderHome();
+    const cols = [...document.querySelectorAll('#chart .col')];
+    expect(cols).toHaveLength(2);
+    expect(cols[0].dataset.id).toBe(COMIDA);
+    expect(cols[0].querySelector('.fill').classList.contains('w')).toBe(true); // 70% ≥ 60%
+    expect(cols[1].querySelector('.track').classList.contains('free')).toBe(true); // sin límite
+  });
+
+  it('tocar una cápsula muestra la burbuja y filtra los recientes', async () => {
+    const COMIDA = SEED_CATEGORIES[23].id;
+    await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: COMIDA, type: 'expense', amount: 70 });
+    await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: SEED_CATEGORIES[24].id, type: 'expense', amount: 10 });
+    await renderHome();
+    expect(document.querySelectorAll('#home-recent li.tx')).toHaveLength(2);
+    $(`#chart .col[data-id="${COMIDA}"]`).click();
+    expect($('#chart .bubble').textContent).toContain('Q70.00');
+    expect(document.querySelectorAll('#home-recent li.tx')).toHaveLength(1);
+    $(`#chart .col[data-id="${COMIDA}"]`).click();
+    expect(document.querySelectorAll('#home-recent li.tx')).toHaveLength(2);
   });
 });
 
@@ -145,14 +188,17 @@ describe('initApp', () => {
   });
 });
 
-describe('renderHome: balance y recientes', () => {
-  it('el balance héroe suma ambas billeteras y muestra ingresos y gastos del mes', async () => {
-    await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: SEED_CATEGORIES[23].id, type: 'expense', amount: 30.1 });
-    await createTransaction({ wallet_id: WALLET_IDS.Academia, category_id: SEED_CATEGORIES[0].id, type: 'income', amount: 1500.2 });
-    await renderHome();
-    expect($('.hero-amount').textContent).toBe('Q1,470.10');
-    expect($('.hero-stats').textContent).toContain('Q1,500.20');
-    expect($('.hero-stats').textContent).toContain('Q30.10');
+describe('renderChart', () => {
+  it('repintar con una cápsula ya elegida conserva la burbuja (sin error de inicialización)', async () => {
+    const { renderChart } = await import('../js/chart.js');
+    const chart = renderChart([{ id: 'a', name: 'Comida', icon: '🍽️', spent: 50, limit: 100 }], { selected: 'a' });
+    expect(chart.querySelector('.col[aria-pressed="true"] .bubble').textContent).toContain('Q50.00');
+  });
+});
+
+describe('renderHome: recientes', () => {
+  beforeEach(async () => {
+    await seedCategories();
   });
 
   it('lista los 5 movimientos más recientes y trae el aviso si no hay ninguno', async () => {
@@ -167,10 +213,13 @@ describe('renderHome: balance y recientes', () => {
     expect(rows[0].querySelector('.amount').textContent).toBe('-Q7.00');
   });
 
-  it('Inicio trae los atajos Gasto e Ingreso', async () => {
-    await renderHome();
-    const [gasto, ingreso] = [...document.querySelectorAll('.actions .action')];
-    expect(gasto.textContent).toContain('Gasto');
-    expect(ingreso.textContent).toContain('Ingreso');
+  it('un gasto que cruza el umbral del límite avisa con un toast', async () => {
+    await initApp();
+    const COMIDA = SEED_CATEGORIES[23].id;
+    await setBudget(COMIDA, 100);
+    const tx = await createTransaction({ wallet_id: WALLET_IDS.Personal, category_id: COMIDA, type: 'expense', amount: 65 });
+    document.dispatchEvent(new CustomEvent('transactionsaved', { detail: tx }));
+    await vi.waitFor(() => expect($('#toast').textContent).toContain('65%'));
+    expect($('#toast').className).toContain('warn');
   });
 });

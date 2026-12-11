@@ -71,13 +71,13 @@ function boot({ network = async () => new Response('red', { status: 200 }) } = {
   return { store, precached, caches, self, fetchSpy, fire, doFetch, clients };
 }
 
-const cached = (b, url) => b.store.get('mambo-finanzas-v2')?.get(url);
+const cached = (b, url) => b.store.get('mambo-finanzas-v4')?.get(url);
 
 describe('instalación y activación', () => {
   it('precachea todo el shell: index, css, manifest, iconos y TODOS los js/*.js', async () => {
     const b = boot();
     await b.fire('install');
-    const keys = [...b.store.get('mambo-finanzas-v2').keys()].map((k) => k.replace(`${ORIGIN}/`, ''));
+    const keys = [...b.store.get('mambo-finanzas-v4').keys()].map((k) => k.replace(`${ORIGIN}/`, ''));
     const jsFiles = readdirSync(resolve(process.cwd(), 'js')).filter((f) => f.endsWith('.js'));
     expect(jsFiles.length).toBeGreaterThan(10);
     for (const f of jsFiles) expect(keys, `falta js/${f}`).toContain(`js/${f}`);
@@ -97,10 +97,10 @@ describe('instalación y activación', () => {
   it('al activar borra solo cachés viejas de esta app y toma el control', async () => {
     const b = boot();
     await b.caches.open('mambo-finanzas-v0');
-    await b.caches.open('mambo-finanzas-v2');
+    await b.caches.open('mambo-finanzas-v4');
     await b.caches.open('otra-app-v1');
     await b.fire('activate');
-    expect(await b.caches.keys()).toEqual(['mambo-finanzas-v2', 'otra-app-v1']);
+    expect(await b.caches.keys()).toEqual(['mambo-finanzas-v4', 'otra-app-v1']);
     expect(b.self.clients.claim).toHaveBeenCalled();
   });
 });
@@ -180,7 +180,7 @@ describe('stale-while-revalidate', () => {
     await b.doFetch(url);
     expect(cached(b, url)).toBeDefined();
     const off = boot({ network: async () => Promise.reject(new TypeError('offline')) });
-    await off.caches.open('mambo-finanzas-v2').then((c) => c.put(url, new Response('lib')));
+    await off.caches.open('mambo-finanzas-v4').then((c) => c.put(url, new Response('lib')));
     const { res } = await off.doFetch(url);
     expect(await res.text()).toBe('lib');
   });

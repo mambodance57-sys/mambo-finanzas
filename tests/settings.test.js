@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   user: null,
   signIn: null,
   signOut: null,
+  verify: null,
   online: true,
   push: null,
   pull: null,
@@ -14,6 +15,7 @@ vi.mock('../js/supabase.js', () => ({
   getUser: async () => h.user,
   signIn: (...a) => h.signIn(...a),
   signOut: (...a) => h.signOut(...a),
+  verifyCode: (...a) => h.verify(...a),
 }));
 vi.mock('../js/sync.js', () => ({
   isOnline: () => h.online,
@@ -30,6 +32,7 @@ beforeEach(() => {
   h.online = true;
   h.signIn = vi.fn(async () => {});
   h.signOut = vi.fn(async () => {});
+  h.verify = vi.fn(async () => {});
   h.push = vi.fn(async () => ({ synced: 2, failed: 1 }));
   h.pull = vi.fn(async () => 40);
 });
@@ -125,5 +128,38 @@ describe('settings con sesión', () => {
     $('#settings-signout').click();
     await vi.waitFor(() => expect($('#settings-content input[type="email"]')).not.toBeNull());
     expect(h.signOut).toHaveBeenCalled();
+  });
+});
+
+describe('entrar con código', () => {
+  const sendLink = async () => {
+    await renderSettings();
+    $('#settings-content input[type="email"]').value = 'jonatan@example.com';
+    $('#settings-content form').requestSubmit();
+    await vi.waitFor(() => expect($('.code-row').hidden).toBe(false));
+  };
+
+  it('el campo de código aparece solo después de pedir el enlace', async () => {
+    await renderSettings();
+    expect($('.code-row').hidden).toBe(true);
+    await sendLink();
+  });
+
+  it('verifica el código con el correo escrito y refresca la pantalla', async () => {
+    await sendLink();
+    h.user = { email: 'jonatan@example.com' };
+    $('input[name="code"]').value = ' 123456 ';
+    $('.code-row button').click();
+    await vi.waitFor(() => expect(h.verify).toHaveBeenCalledWith('jonatan@example.com', '123456'));
+    await vi.waitFor(() => expect(box()).toContain('jonatan@example.com'));
+  });
+
+  it('un código incorrecto muestra el error y no cierra el formulario', async () => {
+    h.verify = vi.fn(async () => { throw new Error('Token has expired'); });
+    await sendLink();
+    $('input[name="code"]').value = '000000';
+    $('.code-row button').click();
+    await vi.waitFor(() => expect($('.msg.error').textContent).toContain('Token has expired'));
+    expect($('input[type="email"]')).not.toBeNull();
   });
 });

@@ -17,6 +17,7 @@ const add = (over) =>
 const SHOWS = SEED_CATEGORIES[13].id;
 
 beforeEach(async () => {
+  localStorage.clear();
   loadIndex();
   await seedCategories();
 });
@@ -74,16 +75,15 @@ describe('renderReport', () => {
     await vi.waitFor(() => expect(text('.report-title')).toBe('Enero 2026'));
   });
 
-  it('el selector de billetera filtra', async () => {
+  it('el selector Personal | Academia cambia de libro', async () => {
     await add({ amount: 10 });
     await add({ wallet_id: WALLET_IDS.Academia, category_id: SEED_CATEGORIES[7].id, amount: 90 });
     await renderReport(2026, 12);
-    expect(text('.card.expense strong')).toBe('Q100.00');
-    $('#report-content [data-wallet="Academia"]').click();
-    await vi.waitFor(() => expect(text('.card.expense strong')).toBe('Q90.00'));
-    expect($('#report-content [data-wallet="Academia"]').getAttribute('aria-pressed')).toBe('true');
-    $('#report-content [data-wallet=""]').click();
-    await vi.waitFor(() => expect(text('.card.expense strong')).toBe('Q100.00'));
+    expect(text('.card.expense strong')).toBe('Q10.00');
+    $('#report-content [data-scope="Academia"]').click(); // app.js repinta al oír scopechange
+    await renderReport(2026, 12);
+    expect(text('.card.expense strong')).toBe('Q90.00');
+    expect($('#report-content [data-scope="Academia"]').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('mes sin movimientos: estado vacío', async () => {

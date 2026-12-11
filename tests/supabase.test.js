@@ -1,4 +1,4 @@
-import { getSupabase, signIn, signOut, getUser, _setClient } from '../js/supabase.js';
+import { getSupabase, signIn, signOut, verifyCode, getUser, _setClient } from '../js/supabase.js';
 
 function fakeClient({ session = null, otpError = null } = {}) {
   return {
@@ -20,13 +20,13 @@ describe('supabase', () => {
     expect(await getSupabase()).toBe(c);
   });
 
-  it('signIn pide el enlace mágico con redirección al origen', async () => {
+  it('signIn pide el enlace mágico con redirección a la misma ruta de la app', async () => {
     const c = fakeClient();
     _setClient(c);
     await signIn('jonatan@example.com');
     expect(c.auth.signInWithOtp).toHaveBeenCalledWith({
       email: 'jonatan@example.com',
-      options: { emailRedirectTo: location.origin },
+      options: { emailRedirectTo: location.origin + location.pathname },
     });
   });
 
@@ -53,5 +53,19 @@ describe('supabase', () => {
   it('getUser devuelve null sin sesión', async () => {
     _setClient(fakeClient({ session: null }));
     expect(await getUser()).toBeNull();
+  });
+});
+
+describe('verifyCode', () => {
+  it('valida el código de 6 dígitos del correo con verifyOtp', async () => {
+    const verifyOtp = vi.fn(async () => ({ error: null }));
+    _setClient({ auth: { verifyOtp } });
+    await verifyCode('a@b.com', '123456');
+    expect(verifyOtp).toHaveBeenCalledWith({ email: 'a@b.com', token: '123456', type: 'email' });
+  });
+
+  it('lanza el error si el código es inválido', async () => {
+    _setClient({ auth: { verifyOtp: async () => ({ error: new Error('expired') }) } });
+    await expect(verifyCode('a@b.com', '1')).rejects.toThrow('expired');
   });
 });

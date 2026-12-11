@@ -1,11 +1,13 @@
-// IndexedDB mínima: tres stores con keyPath "id".
-const STORES = ['transactions', 'wallets', 'categories'];
+// IndexedDB mínima: stores con keyPath "id". Subir la versión crea solo los stores que falten.
+const STORES = ['transactions', 'wallets', 'categories', 'budgets'];
 let opening;
 
 function open() {
   opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open('mambofinanzas', 1);
-    req.onupgradeneeded = () => STORES.forEach((s) => req.result.createObjectStore(s, { keyPath: 'id' }));
+    const req = indexedDB.open('mambofinanzas', 2);
+    req.onupgradeneeded = () => {
+      for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s, { keyPath: 'id' });
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });

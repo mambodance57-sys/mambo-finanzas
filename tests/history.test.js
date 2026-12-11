@@ -3,6 +3,7 @@ import { loadIndex } from './dom.js';
 import { seedCategories, SEED_CATEGORIES, WALLET_IDS } from '../js/categories.js';
 import { createTransaction } from '../js/transactions.js';
 import { localDate } from '../js/format.js';
+import { setScope } from '../js/prefs.js';
 
 const h = vi.hoisted(() => ({ url: null }));
 vi.mock('../js/photos.js', () => ({ getReceiptUrl: (...a) => h.url(...a) }));
@@ -21,6 +22,7 @@ const add = (over) =>
   });
 
 beforeEach(async () => {
+  localStorage.clear();
   loadIndex();
   await seedCategories();
   h.url = vi.fn(async () => 'https://signed/recibo');
@@ -39,19 +41,27 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('renderHistory', () => {
-  it('muestra el mes pedido, más reciente primero, con monto con signo y color', async () => {
+  it('muestra el libro activo y el mes pedido, con monto con signo', async () => {
     await renderHistory(DEC);
-    expect(rows()).toHaveLength(2);
-    const [first, second] = rows();
-    expect(first.textContent).toContain('2026-12-12');
-    expect(first.textContent).toContain('Paquetes mensuales');
-    expect(first.textContent).toContain('Paquete de Ana');
-    expect(first.querySelector('.amount').textContent).toBe('+Q1,234.50');
-    expect(first.querySelector('.amount').classList.contains('income')).toBe(true);
-    expect(second.querySelector('.amount').textContent).toBe('-Q25.00');
-    expect(second.querySelector('.amount').classList.contains('expense')).toBe(true);
-    expect(first.querySelector('.dot').dataset.wallet).toBe('Academia');
-    expect(second.querySelector('.dot').dataset.wallet).toBe('Personal');
+    expect(rows()).toHaveLength(1);
+    const [only] = rows();
+    expect(only.textContent).toContain('2026-12-10');
+    expect(only.textContent).toContain('Almuerzo');
+    expect(only.querySelector('.amount').textContent).toBe('-Q25.00');
+    expect(only.querySelector('.amount').classList.contains('expense')).toBe(true);
+    expect(only.querySelector('.dot').dataset.wallet).toBe('Personal');
+  });
+
+  it('con Academia activa ve solo sus movimientos, ingresos en verde', async () => {
+    setScope('Academia');
+    await renderHistory(DEC);
+    expect(rows()).toHaveLength(1);
+    const [row] = rows();
+    expect(row.textContent).toContain('Paquetes mensuales');
+    expect(row.textContent).toContain('Paquete de Ana');
+    expect(row.querySelector('.amount').textContent).toBe('+Q1,234.50');
+    expect(row.querySelector('.amount').classList.contains('income')).toBe(true);
+    expect(row.querySelector('.dot').dataset.wallet).toBe('Academia');
   });
 
   it('por defecto muestra el mes actual', async () => {
@@ -61,36 +71,41 @@ describe('renderHistory', () => {
     expect(rows().map((r) => r.textContent).join()).not.toContain('Bus');
   });
 
-  it('mes vacío = todos los registros', async () => {
+  it('mes vacío = todos los registros del libro', async () => {
     await renderHistory({ month: '' });
-    expect(rows()).toHaveLength(3);
+    expect(rows()).toHaveLength(2); // Personal: Almuerzo y Bus
+    setScope('Academia');
+    await renderHistory({ month: '' });
+    expect(rows()).toHaveLength(1);
   });
 
-  it('filtra por billetera y por categoría', async () => {
-    await renderHistory({ ...DEC, wallet: WALLET_IDS.Academia });
-    expect(rows()).toHaveLength(1);
+  it('filtra por categoría', async () => {
     await renderHistory({ month: '', category: SEED_CATEGORIES[23].id });
     expect(rows()).toHaveLength(1);
     expect(rows()[0].textContent).toContain('Almuerzo');
   });
 
   it('los controles de filtro cambian la lista', async () => {
-    await renderHistory(DEC);
-    const wallet = $('#history-filters select[name="wallet"]');
-    wallet.value = WALLET_IDS.Academia;
-    wallet.dispatchEvent(new Event('change'));
+    await renderHistory({ month: '' });
+    expect(rows()).toHaveLength(2);
+    const cat = $('#history-filters select[name="category"]');
+    cat.value = SEED_CATEGORIES[24].id;
+    cat.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(rows()).toHaveLength(1));
-
     const month = $('#history-filters input[name="month"]');
-    month.value = '';
+    month.value = '2026-12';
     month.dispatchEvent(new Event('change'));
-    await vi.waitFor(() => expect($('#history-filters input[name="month"]').value).toBe(''));
-    // con "todos los meses" sigue la billetera elegida
-    expect(rows()).toHaveLength(1);
+    await vi.waitFor(() => expect(rows()).toHaveLength(0));
   });
 
-  it('las categorías del filtro dependen de la billetera', async () => {
-    await renderHistory({ ...DEC, wallet: WALLET_IDS.Academia });
+  it('el selector Personal | Academia cambia el libro y deja las categorías de ese libro', async () => {
+    await renderHistory(DEC);
+    const changed = vi.fn();
+    document.addEventListener('scopechange', changed, { once: true });
+    $('#history-filters [data-scope="Academia"]').click();
+    expect(changed).toHaveBeenCalledTimes(1); // app.js repinta la pantalla al oír este evento
+    await renderHistory();
+    expect(rows()[0].textContent).toContain('Paquetes mensuales');
     const opts = [...document.querySelectorAll('#history-filters select[name="category"] option')];
     expect(opts).toHaveLength(1 + 13);
   });
@@ -110,6 +125,8 @@ describe('renderHistory', () => {
   });
 
   it('solo muestra 📎 si hay recibo y abre la URL firmada', async () => {
+    setScope('Academia');
+    await add({ wallet_id: WALLET_IDS.Academia, category_id: SEED_CATEGORIES[0].id, type: 'income', date: '2026-12-01', description: 'Sin recibo' });
     const win = { location: { href: '' }, close: vi.fn() };
     vi.spyOn(window, 'open').mockReturnValue(win);
     await renderHistory(DEC);
@@ -121,6 +138,7 @@ describe('renderHistory', () => {
   });
 
   it('si falla la URL firmada cierra la ventana y avisa', async () => {
+    setScope('Academia');
     const win = { location: { href: '' }, close: vi.fn() };
     vi.spyOn(window, 'open').mockReturnValue(win);
     h.url = vi.fn(async () => Promise.reject(new Error('Sin conexión')));

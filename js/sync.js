@@ -17,7 +17,16 @@ async function push() {
   const sb = await getSupabase();
   let synced = 0;
   let failed = 0;
+  // Las categorías propias suben primero. Si el servidor aún no las acepta, sus movimientos esperan (no se pierden ni cuentan como fallidos).
+  const waiting = new Set();
+  for (const c of await dbGetUnsynced('categories')) {
+    const { is_synced, custom, ...row } = c;
+    const { error } = await sb.from('categories').upsert(row);
+    if (error) waiting.add(c.id);
+    else await dbMarkSynced('categories', c.id);
+  }
   for (let tx of await dbGetUnsynced('transactions')) {
+    if (waiting.has(tx.category_id)) continue;
     try {
       if (tx._pendingPhoto) {
         const receipt_url = await uploadReceipt(tx._pendingPhoto, tx.id);

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0f17">
+  <meta name="color-scheme" content="dark light">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -43,12 +44,22 @@
 
   <section id="entry-sheet" aria-label="Registrar movimiento" hidden></section>
 
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+    <filter id="refract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage result="map" preserveAspectRatio="none" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='60'%3E%3Cdefs%3E%3ClinearGradient id='r'%3E%3Cstop offset='0' stop-color='%23ff0080'/%3E%3Cstop offset='.5' stop-color='%23808080'/%3E%3Cstop offset='1' stop-color='%2300ff80'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='60' fill='url(%23r)'/%3E%3C/svg%3E"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs></svg>
+
   <nav id="tabbar" aria-label="Navegación principal">
-    <button type="button" data-nav="home"><span data-icon="house"></span><span>Inicio</span></button>
-    <button type="button" data-nav="history"><span data-icon="receipt"></span><span>Historial</span></button>
-    <button type="button" id="fab" aria-label="Registrar movimiento"><span data-icon="plus-bold" data-size="26"></span></button>
-    <button type="button" data-nav="report"><span data-icon="chart-bar"></span><span>Reporte</span></button>
-    <button type="button" data-nav="settings"><span data-icon="gear-six"></span><span>Ajustes</span></button>
+    <div class="dock lg" id="pill">
+      <i class="lens" id="lens" aria-hidden="true"></i>
+      <button type="button" data-nav="home"><span data-icon="house"></span><span>Inicio</span></button>
+      <button type="button" data-nav="history"><span data-icon="receipt"></span><span>Historial</span></button>
+      <button type="button" data-nav="report"><span data-icon="chart-bar"></span><span>Reporte</span></button>
+      <button type="button" data-nav="settings"><span data-icon="gear-six"></span><span>Ajustes</span></button>
+    </div>
+    <button type="button" id="fab" class="lg" aria-label="Registrar movimiento"><span data-icon="plus-bold" data-size="26"></span></button>
   </nav>
 
   <script type="module">

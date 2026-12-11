@@ -71,9 +71,10 @@ describe('código', () => {
     }
   });
 
-  it('no hay secretos: la única llave es el marcador de la anon key', () => {
+  it('no hay secretos: solo la llave publicable de Supabase', () => {
     const all = jsFiles.map((f) => read(`js/${f}`)).join('\n');
-    expect(all).toContain('REPLACE_WITH_ANON_KEY');
+    expect(all).toMatch(/sb_publishable_[A-Za-z0-9_-]+/);
+    expect(all).not.toMatch(/sb_secret_/);
     expect(all).not.toMatch(/eyJ[A-Za-z0-9_-]{20,}/); // JWT
     expect(all).not.toMatch(/service_role/i);
   });

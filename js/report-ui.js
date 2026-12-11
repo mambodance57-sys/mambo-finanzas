@@ -1,11 +1,14 @@
 import { h } from './dom.js';
-import { WALLETS, WALLET_IDS } from './categories.js';
+import { WALLET_IDS, getCategoriesByWallet } from './categories.js';
 import { getMonthlyReport } from './reports.js';
+import { getBudgets, setBudget, deleteBudget, budgetLevel } from './budgets.js';
+import { getScope } from './prefs.js';
+import { scopeBar } from './ui.js';
 import { formatQ, MONTHS } from './format.js';
 import { icon } from './icons.js';
 
 const now = new Date();
-const view = { year: now.getFullYear(), month: now.getMonth() + 1, wallet: '' }; // wallet: '' | 'Personal' | 'Academia'
+const view = { year: now.getFullYear(), month: now.getMonth() + 1 }; // el libro lo da getScope()
 
 // Sin argumentos repinta el mes que se estaba viendo.
 export function renderReport(year = view.year, month = view.month) {
@@ -27,7 +30,7 @@ async function lastMonths(year, month) {
     const m = month - 1 - i;
     const y = year + Math.floor(m / 12);
     const mo = ((m % 12) + 12) % 12 + 1;
-    const r = await getMonthlyReport(y, mo, WALLET_IDS[view.wallet]);
+    const r = await getMonthlyReport(y, mo, WALLET_IDS[getScope()]);
     out.push({ label: MONTHS[mo - 1].slice(0, 3), income: r.totalIncome, expense: r.totalExpense });
   }
   return out;
@@ -48,18 +51,17 @@ function trend(data) {
 
 async function draw() {
   const { year, month } = view;
-  const r = await getMonthlyReport(year, month, WALLET_IDS[view.wallet]);
+  const r = await getMonthlyReport(year, month, WALLET_IDS[getScope()]);
   const empty = r.totalIncome === 0 && r.totalExpense === 0;
   const history = empty ? null : await lastMonths(year, month);
+  const limits = { ids: await expenseCategoryIds(), budgets: await getBudgets() };
 
   document.getElementById('report-content').replaceChildren(
     h('div', { class: 'month-nav' },
       h('button', { type: 'button', 'data-step': '-1', 'aria-label': 'Mes anterior', onclick: () => step(-1) }, icon('caret-left', 20)),
       h('h2', { class: 'report-title' }, `${MONTHS[month - 1]} ${year}`),
       h('button', { type: 'button', 'data-step': '1', 'aria-label': 'Mes siguiente', onclick: () => step(1) }, icon('caret-right', 20))),
-    h('div', { class: 'seg report-wallets' },
-      [['', 'Todas'], ...WALLETS.map((w) => [w.name, w.name])].map(([name, label]) =>
-        h('button', { type: 'button', 'data-wallet': name, 'aria-pressed': String(view.wallet === name), onclick: () => ((view.wallet = name), draw()) }, label))),
+    scopeBar(),
     h('div', { class: 'cards' },
       card('income', 'Ingresos', r.totalIncome, delta(r.totalIncome, r.comparison.prevIncome, true)),
       card('expense', 'Gastos', r.totalExpense, delta(r.totalExpense, r.comparison.prevExpense, false)),
@@ -68,7 +70,7 @@ async function draw() {
     h('div', { class: 'breakdown' },
       empty
         ? h('p', { class: 'empty' }, 'No hay movimientos este mes')
-        : [bars('Gastos por categoría', 'expense', r.byCategory), bars('Ingresos por categoría', 'income', r.byCategory)]),
+        : [bars('Gastos por categoría', 'expense', r.byCategory, limits), bars('Ingresos por categoría', 'income', r.byCategory)]),
   );
 }
 
@@ -88,16 +90,63 @@ function delta(cur, prev, upIsGood) {
   return { text: `${up ? '▲' : '▼'} ${pct}% vs mes anterior`, cls: up === upIsGood ? 'good' : 'bad' };
 }
 
-function bars(title, type, byCategory) {
+// Nombres de categorías de gasto del libro activo → id (dentro de un libro el nombre es único).
+async function expenseCategoryIds() {
+  return new Map((await getCategoriesByWallet(WALLET_IDS[getScope()])).filter((c) => c.type === 'expense').map((c) => [c.name, c.id]));
+}
+
+function bars(title, type, byCategory, limits) {
   const rows = byCategory.filter((c) => c.type === type);
   if (!rows.length) return null;
   const sum = rows.reduce((s, c) => s + c.total, 0);
   return h('section', { class: 'bars' },
     h('h3', {}, title),
-    h('ul', {}, rows.map((c) => {
-      const pct = Math.round((c.total / sum) * 1000) / 10;
-      return h('li', { class: 'bar-row' },
-        h('div', { class: 'bar-label' }, h('span', {}, c.category), h('span', {}, `${formatQ(c.total)} · ${pct}%`)),
-        h('div', { class: 'bar' }, h('span', { class: type, style: `width:${pct}%` })));
-    })));
+    h('ul', {}, rows.map((c, i) => (limits ? limitRow(c, sum, limits, i) : shareRow(c, sum, type, i)))));
+}
+
+function shareRow(c, sum, type, idx = 0) {
+  const pct = Math.round((c.total / sum) * 1000) / 10;
+  return h('li', { class: 'bar-row', style: `--i:${idx}` },
+    h('div', { class: 'bar-label' }, h('span', {}, c.category), h('span', {}, `${formatQ(c.total)} · ${pct}%`)),
+    h('div', { class: 'bar' }, h('span', { class: type, style: `width:${pct}%` })));
+}
+
+function limitRow(c, sum, { ids, budgets }, idx = 0) {
+  const id = ids.get(c.category);
+  const limit = budgets.get(id);
+  const pct = Math.round((c.total / (limit ?? sum)) * 1000) / 10;
+  const lv = budgetLevel(c.total, limit);
+  const level = lv === 'over' ? 'over' : lv === 'warn' ? 'warn' : 'expense';
+  const form = limitForm(id, limit);
+  return h('li', { class: 'bar-row', style: `--i:${idx}` },
+    h('div', { class: 'bar-label' },
+      h('span', {}, c.category),
+      h('span', {}, limit === undefined ? `${formatQ(c.total)} · ${pct}%` : `${formatQ(c.total)} de ${formatQ(limit)} · ${pct}%`)),
+    h('div', { class: 'bar' }, h('span', { class: level, style: `width:${Math.min(pct, 100)}%` })),
+    lv === 'over' || lv === 'warn'
+      ? h('small', { class: `budget-alert ${level}` }, pct >= 100 ? 'Superaste el presupuesto' : `Llevas el ${pct}% del presupuesto`)
+      : null,
+    h('button', { type: 'button', class: 'link', onclick: () => (form.hidden = !form.hidden) }, limit === undefined ? 'Fijar límite' : 'Editar límite'),
+    form);
+}
+
+function limitForm(id, limit) {
+  const input = h('input', { type: 'number', inputmode: 'decimal', min: '0.01', step: '0.01', placeholder: 'Límite mensual', 'aria-label': 'Límite mensual en quetzales', value: limit ?? '' });
+  const err = h('small', { class: 'error', role: 'status' });
+  return h('form', {
+    class: 'budget-form', hidden: true,
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        await setBudget(id, input.value);
+        await draw();
+      } catch {
+        err.textContent = 'Escribe un monto mayor que 0.';
+      }
+    },
+  },
+  input,
+  h('button', { type: 'submit', class: 'ghost' }, 'Guardar'),
+  limit === undefined ? null : h('button', { type: 'button', class: 'ghost', onclick: async () => { await deleteBudget(id); await draw(); } }, 'Quitar'),
+  err);
 }
