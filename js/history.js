@@ -1,12 +1,12 @@
 import { h } from './dom.js';
 import { WALLET_IDS, getCategoriesByWallet } from './categories.js';
 import { dbGetAll } from './db.js';
-import { getTransactions } from './transactions.js';
+import { getTransactions, removeTransaction } from './transactions.js';
 import { getReceiptUrl } from './photos.js';
 import { formatQ, localDate } from './format.js';
 import { icon } from './icons.js';
 import { getScope } from './prefs.js';
-import { scopeBar } from './ui.js';
+import { scopeBar, toast } from './ui.js';
 
 const defaults = () => ({ month: localDate().slice(0, 7), category: '' });
 let state = defaults();
@@ -37,13 +37,13 @@ export async function renderHistory(filters) {
 
   document.getElementById('history-list').replaceChildren(
     ...(txs.length
-      ? txs.map((t, i) => row(t, byId.get(t.category_id), scope, i))
+      ? txs.map((t, i) => row(t, byId.get(t.category_id), scope, i, () => renderHistory()))
       : [h('li', { class: 'empty' }, 'No hay registros')]),
   );
 }
 
-// Una fila de movimiento; también la usa Inicio para los recientes.
-export function row(t, cat, wallet, i = 0) {
+// Una fila de movimiento; también la usa Inicio para los recientes (sin onDelete no muestra borrar).
+export function row(t, cat, wallet, i = 0, onDelete) {
   return h('li', { class: 'tx', style: `--i:${i}` },
     h('span', { class: 'avatar', 'aria-hidden': 'true' }, cat?.icon ?? '•',
       h('span', { class: 'dot', 'data-wallet': wallet ?? '', title: wallet ?? '' })),
@@ -55,7 +55,35 @@ export function row(t, cat, wallet, i = 0) {
       h('span', { class: 'date' }, t.date)),
     t.receipt_url
       ? h('button', { type: 'button', class: 'receipt', title: 'Ver recibo', 'aria-label': 'Ver recibo', onclick: (e) => openReceipt(e.currentTarget, t.receipt_url) }, icon('paperclip', 20))
-      : null);
+      : null,
+    onDelete ? deleteButton(t, onDelete) : null);
+}
+
+// Dos toques: el primero pide confirmación, como al borrar una categoría.
+function deleteButton(t, done) {
+  const btn = h('button', {
+    type: 'button', class: 'del', 'aria-label': `Borrar movimiento ${t.description || t.date}`,
+    onclick: async () => {
+      if (!btn.classList.contains('arm')) {
+        btn.classList.add('arm');
+        btn.textContent = '¿Borrar?';
+        setTimeout(() => btn.isConnected && (btn.classList.remove('arm'), (btn.textContent = 'Borrar')), 3000);
+        return;
+      }
+      btn.disabled = true;
+      try {
+        await removeTransaction(t);
+        toast('Movimiento borrado');
+        await done();
+      } catch (err) {
+        toast(err.message, 'over');
+        btn.disabled = false;
+        btn.classList.remove('arm');
+        btn.textContent = 'Borrar';
+      }
+    },
+  }, 'Borrar');
+  return btn;
 }
 
 // La ventana se abre en el toque (Safari bloquea window.open tras un await) y luego se le pone la URL.

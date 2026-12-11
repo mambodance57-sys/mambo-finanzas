@@ -1,4 +1,5 @@
 import { dbPut, dbGetAll, dbDelete } from './db.js';
+import { getSupabase, getUser } from './supabase.js';
 import { localDate } from './format.js';
 
 // Devuelve el monto redondeado a centavos, o null si no es un número > 0.
@@ -52,6 +53,18 @@ export async function getTransactions({ wallet_id, category_id, from, to } = {})
 }
 
 export const deleteTransaction = (id) => dbDelete('transactions', id);
+
+// Un movimiento ya subido se borra primero en el servidor; si no hay internet o sesión no se puede borrar sin dejarlo vivo en la nube.
+export async function removeTransaction(tx) {
+  if (tx.is_synced) {
+    if (!navigator.onLine) throw new Error('Necesitas internet para borrar un movimiento que ya está en la nube.');
+    const sb = await getSupabase();
+    if (!(await getUser())) throw new Error('Inicia sesión para borrar un movimiento que ya está en la nube.');
+    const { error } = await sb.from('transactions').delete().eq('id', tx.id);
+    if (error) throw new Error(`No se pudo borrar: ${error.message}`);
+  }
+  await deleteTransaction(tx.id);
+}
 
 // month: 1-12. Compara por prefijo "YYYY-MM" para no depender del largo del mes.
 export async function getTransactionsByMonth(year, month, wallet_id) {

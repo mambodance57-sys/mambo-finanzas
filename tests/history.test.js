@@ -149,3 +149,16 @@ describe('renderHistory', () => {
     expect(btn.title).toContain('Sin conexión');
   });
 });
+
+describe('borrar movimiento', () => {
+  it('pide confirmación con el primer toque y borra con el segundo', async () => {
+    await renderHistory(DEC);
+    const before = rows().length;
+    const btn = rows()[0].querySelector('button.del');
+    btn.click();
+    await vi.waitFor(() => expect(btn.textContent).toBe('¿Borrar?'));
+    expect(rows().length).toBe(before);
+    btn.click();
+    await vi.waitFor(() => expect(rows().length).toBe(before - 1));
+  });
+});
