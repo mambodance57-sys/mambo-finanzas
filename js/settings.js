@@ -8,6 +8,13 @@ import { ALERT_LEVELS, getAlert, getScope, getTheme, setAlert, setTheme } from '
 import { categoryForm } from './category-form.js';
 import { scopeBar, toast } from './ui.js';
 
+function sendErrorText(err) {
+  if (err.status === 429 || err.code?.includes('rate_limit') || /rate limit/i.test(err.message ?? '')) {
+    return 'Se alcanzó el límite de correos por ahora. Usa el código de 6 dígitos del correo que ya te llegó, o espera una hora para pedir otro.';
+  }
+  return `No se pudo enviar el enlace: ${err.message}`;
+}
+
 export const VERSION = '1.0.0';
 
 // Un grupo de botones donde solo uno está activo (tema, alerta).
@@ -91,21 +98,36 @@ export async function renderSettings() {
   if (!user) {
     const email = h('input', { type: 'email', name: 'email', required: true, placeholder: 'tu@correo.com', autocomplete: 'email', inputmode: 'email', autocapitalize: 'none', autocorrect: 'off', spellcheck: false, enterkeyhint: 'send', 'aria-label': 'Correo' });
     const btn = h('button', { type: 'submit', class: 'primary' }, 'Enviarme el enlace');
+    let cooldown = 0;
+    const paint = () => {
+      btn.textContent = cooldown ? `Espera ${cooldown} s` : 'Enviarme el enlace';
+      btn.disabled = cooldown > 0;
+    };
+    const startCooldown = (seconds) => {
+      cooldown = seconds;
+      paint();
+      const timer = setInterval(() => {
+        cooldown -= 1;
+        paint();
+        if (cooldown <= 0) clearInterval(timer);
+      }, 1000);
+    };
     const form = h('form', {
       onsubmit: async (e) => {
         e.preventDefault();
         if (!email.value.trim()) return say('Escribe tu correo.', true);
         if (!isOnline()) return say('Sin conexión: necesitas internet para recibir el enlace.', true);
+        if (cooldown > 0) return;
         btn.disabled = true;
         say('Enviando…');
         try {
           await signIn(email.value.trim());
           say('Revisa tu correo: toca el enlace o escribe aquí el código de 6 dígitos.');
           codeRow.hidden = false;
+          startCooldown(60);
         } catch (err) {
-          say(`No se pudo enviar el enlace: ${err.message}`, true);
-        } finally {
-          btn.disabled = false;
+          say(sendErrorText(err), true);
+          paint();
         }
       },
     }, h('p', {}, 'Entra con tu correo: te enviaremos un enlace mágico, sin contraseña.'), email, btn);

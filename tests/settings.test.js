@@ -55,15 +55,16 @@ describe('settings sin sesión', () => {
     expect($('#settings-content form button').disabled).toBe(true);
     done();
     await vi.waitFor(() => expect(box()).toMatch(/revisa tu correo/i));
-    expect($('#settings-content form button').disabled).toBe(false);
+    expect($('#settings-content form button').disabled).toBe(true);
+    expect($('#settings-content form button').textContent).toMatch(/espera 60 s/i);
   });
 
-  it('muestra el error y vuelve a habilitar el botón', async () => {
+  it('muestra el error de límite en español y vuelve a habilitar el botón', async () => {
     h.signIn = vi.fn(async () => Promise.reject(new Error('Email rate limit exceeded')));
     await renderSettings();
     $('input[type="email"]').value = 'a@b.c';
     $('#settings-content form').dispatchEvent(new Event('submit', { cancelable: true }));
-    await vi.waitFor(() => expect(box()).toContain('Email rate limit exceeded'));
+    await vi.waitFor(() => expect(box()).toMatch(/límite de correos/i));
     expect($('#settings-content form button').disabled).toBe(false);
   });
 
