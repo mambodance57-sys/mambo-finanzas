@@ -55,9 +55,7 @@ input::placeholder { color: var(--faint); }
 .icon { display: block; flex: none; }
 
 /* ===== Liquid Glass: solo .dock, .lens, #fab y #entry-save (clase .lg) ===== */
-.lg { position: relative; -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%); --mx: 50%; --my: 0%; }
-.lg::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(120px circle at var(--mx) var(--my), rgba(255, 255, 255, 0.55), transparent 65%); opacity: 0; transition: opacity 0.25s; }
-.lg:hover::after { opacity: 1; }
+.lg { position: relative; -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); }
 
 /* ===== Superficies planas ===== */
 .card, .panel { background: var(--surf); border: 1px solid var(--line); box-shadow: 0 1px 2px var(--sh); }
@@ -211,18 +209,25 @@ input::placeholder { color: var(--faint); }
 
 /* ===== Barra inferior (vidrio) ===== */
 #tabbar { position: fixed; left: 14px; right: 14px; bottom: max(20px, var(--safe-b)); z-index: 20; display: flex; gap: 14px; align-items: center; max-width: 492px; margin: 0 auto; }
-.dock { --tab: 0; flex: 1; height: 64px; border-radius: 32px; display: grid; grid-template-columns: repeat(4, 1fr); touch-action: none; background: var(--glassbg); border: 1px solid var(--glassb); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 28px -10px var(--sh); padding: 0 5px; }
-.dock button { position: relative; z-index: 2; display: grid; place-items: center; align-content: center; gap: 2px; min-height: 0; height: 100%; font-size: 10.5px; font-weight: 700; color: var(--dim); }
-.dock button span:first-child { display: grid; place-items: center; height: 24px; }
+.dockwrap { position: relative; flex: 1; height: 64px; touch-action: none; }
+.dock { height: 100%; border-radius: 32px; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--glassbg); border: 1px solid var(--glassb); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 28px -10px var(--sh); padding: 0 5px; }
+.dock button, .lens .cell { position: relative; display: grid; place-items: center; align-content: center; gap: 2px; min-height: 0; height: 100%; font-size: 10.5px; font-weight: 700; }
+.dock button { color: var(--dim); }
+.dock button span:first-child, .lens .cell > :first-child { display: grid; place-items: center; height: 24px; }
 .dock button.active { color: var(--accT); }
-.dock button.active .icon { transform: translateY(-1px) scale(1.12); }
-.dock .icon { transition: transform 0.45s var(--ease); }
-.lens { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4); border-radius: 28px; z-index: 1; cursor: grab; transform: translateX(calc(var(--tab, 0) * 100%)); background: linear-gradient(165deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1)); -webkit-backdrop-filter: blur(2px) saturate(200%) brightness(1.08); backdrop-filter: url(#refract) blur(2px) saturate(200%) brightness(1.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 6px 10px -6px #fff, 0 8px 16px -8px var(--sh); transition: transform 0.55s var(--ease), scale 0.3s var(--ease); }
-.lens.drag { cursor: grabbing; transition: scale 0.3s var(--ease); scale: 1.16 1.24; }
-#tabbar #fab { flex: none; width: 64px; height: 64px; min-height: 64px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: color-mix(in srgb, var(--accbtn) 88%, transparent); border: 1px solid rgba(255, 255, 255, 0.45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 12px 24px -8px var(--accbtn); }
-#tabbar #fab:hover { transform: scale(1.07); }
+/* Lente: vidrio con aumento óptico real. Desenfoca lo que hay detrás, amplía las pestañas que cubre y tiene un borde de luz. */
+.lens { position: absolute; top: 5px; left: 0; width: var(--slot, 25%); height: calc(100% - 10px); border-radius: 28px; overflow: hidden; z-index: 3; cursor: grab; touch-action: none; will-change: transform; transform-origin: 50% 50%;
+  background: color-mix(in srgb, var(--surf) 38%, transparent); -webkit-backdrop-filter: blur(5px) saturate(190%); backdrop-filter: blur(5px) saturate(190%);
+  box-shadow: inset 0 -7px 12px -8px rgba(0, 0, 0, 0.18), inset 0 8px 12px -8px rgba(255, 255, 255, 0.55), 0 10px 22px -10px var(--sh); }
+.lens::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.12) 38%, rgba(255, 255, 255, 0.12) 62%, rgba(255, 255, 255, 0.75));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.lens.drag { cursor: grabbing; }
+.lens .mag { position: absolute; inset: 0; transform: scale(var(--mag, 1.2)); transform-origin: 50% 50%; }
+.lens .clone { position: absolute; left: 0; top: -5px; height: calc(100% + 10px); width: var(--dockw); display: grid; grid-template-columns: repeat(4, var(--slot)); color: var(--accT); will-change: transform; }
+#tabbar #fab { flex: none; width: 64px; height: 64px; min-height: 64px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: color-mix(in srgb, var(--accbtn) 88%, transparent); border: 1px solid rgba(255, 255, 255, 0.45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 12px 24px -8px var(--accbtn); }
 #tabbar #fab:active { transform: scale(0.88); }
-@media (prefers-reduced-transparency: reduce) { .lg, .lens { -webkit-backdrop-filter: none; backdrop-filter: none; } .dock { background: var(--surf); } }
+@media (prefers-reduced-transparency: reduce) { .lg, .lens { -webkit-backdrop-filter: none; backdrop-filter: none; } .dock { background: var(--surf); } .lens { background: var(--surf); } }
 
 /* ===== Hoja de registro (plana) ===== */
 #entry-sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }

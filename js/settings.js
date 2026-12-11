@@ -89,7 +89,7 @@ export async function renderSettings() {
   const version = h('p', { class: 'version' }, `MamboFinanzas v${VERSION}`);
 
   if (!user) {
-    const email = h('input', { type: 'email', name: 'email', required: true, placeholder: 'tu@correo.com', autocomplete: 'email', 'aria-label': 'Correo' });
+    const email = h('input', { type: 'email', name: 'email', required: true, placeholder: 'tu@correo.com', autocomplete: 'email', inputmode: 'email', autocapitalize: 'none', autocorrect: 'off', spellcheck: false, enterkeyhint: 'send', 'aria-label': 'Correo' });
     const btn = h('button', { type: 'submit', class: 'primary' }, 'Enviarme el enlace');
     const form = h('form', {
       onsubmit: async (e) => {

@@ -9,6 +9,7 @@ import { getTransactions } from './transactions.js';
 import { getBudgets, setBudget, budgetAlertFor } from './budgets.js';
 import { renderChart } from './chart.js';
 import { paintIcons } from './icons.js';
+import { initLens, lensTo } from './lens.js';
 import { applyTheme, getScope } from './prefs.js';
 import { scopeBar, toast } from './ui.js';
 import { renderReport } from './report-ui.js';
@@ -39,63 +40,13 @@ export function navigate(screen) {
     if (on) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   }
-  document.getElementById('pill')?.style.setProperty('--tab', SCREENS.indexOf(screen));
+  lensTo(SCREENS.indexOf(screen));
   document.dispatchEvent(new CustomEvent('screenchange', { detail: { screen } }));
 }
 
 export function wireNav() {
   for (const b of document.querySelectorAll('[data-nav]')) b.addEventListener('click', () => navigate(b.dataset.nav));
-  wireLens();
-  // El brillo del vidrio sigue al dedo o al cursor (solo en los elementos de vidrio).
-  document.addEventListener('pointermove', (e) => {
-    const g = e.target.closest?.('.lg');
-    if (!g) return;
-    const r = g.getBoundingClientRect();
-    g.style.setProperty('--mx', `${e.clientX - r.left}px`);
-    g.style.setProperty('--my', `${e.clientY - r.top}px`);
-  });
-}
-
-// La lente de vidrio se puede arrastrar entre pestañas; un toque normal lo atiende el botón.
-function wireLens() {
-  const pill = document.getElementById('pill');
-  const lens = document.getElementById('lens');
-  if (!pill || !lens || pill.dataset.wired) return;
-  pill.dataset.wired = '1';
-  let drag = null;
-  let swallow = false;
-  const slot = () => (pill.getBoundingClientRect().width - 10) / SCREENS.length;
-  const indexAt = (x) => Math.min(SCREENS.length - 1, Math.max(0, Math.floor((x - pill.getBoundingClientRect().left - 5) / slot())));
-  pill.addEventListener('pointerdown', (e) => (drag = { x0: e.clientX, moved: false }));
-  pill.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    if (!drag.moved) {
-      if (Math.abs(e.clientX - drag.x0) < 8) return;
-      drag.moved = true;
-      lens.classList.add('drag');
-      try { pill.setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ }
-    }
-    const left = e.clientX - pill.getBoundingClientRect().left - 5 - slot() / 2;
-    lens.style.transform = `translateX(${Math.min(slot() * (SCREENS.length - 1), Math.max(0, left))}px)`;
-    for (const b of pill.querySelectorAll('[data-nav]')) b.classList.toggle('active', b.dataset.nav === SCREENS[indexAt(e.clientX)]);
-  });
-  const end = (e) => {
-    if (!drag) return;
-    const moved = drag.moved;
-    drag = null;
-    if (!moved) return;
-    swallow = true;
-    lens.classList.remove('drag');
-    lens.style.transform = '';
-    navigate(SCREENS[indexAt(e.clientX)]);
-  };
-  pill.addEventListener('pointerup', end);
-  pill.addEventListener('pointercancel', end);
-  pill.addEventListener('click', (e) => {
-    if (!swallow) return;
-    swallow = false;
-    e.stopPropagation();
-  }, true);
+  initLens(SCREENS.indexOf(current), (i) => navigate(SCREENS[i]));
 }
 
 // Cifra grande con la Q pequeña delante, como en el prototipo.
