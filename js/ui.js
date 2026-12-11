@@ -1,11 +1,12 @@
 import { h } from './dom.js';
-import { SCOPES, getScope, setScope } from './prefs.js';
+import { visibleScopes, getScope, setScope } from './prefs.js';
 
 // Selector Personal | Academia que va al inicio de cada pantalla. El cambio lo atiende app.js (evento scopechange).
 export function scopeBar() {
   const cur = getScope();
-  return h('div', { class: 'seg scope', role: 'group', 'aria-label': 'Libro', style: `--n:${SCOPES.length};--pos:${SCOPES.indexOf(cur)}` },
-    SCOPES.map((name) =>
+  const shown = visibleScopes();
+  return h('div', { class: 'seg scope', role: 'group', 'aria-label': 'Libro', style: `--n:${shown.length};--pos:${shown.indexOf(cur)}` },
+    shown.map((name) =>
       h('button', { type: 'button', 'data-scope': name, 'aria-pressed': String(name === cur), onclick: () => setScope(name) }, name)));
 }
 

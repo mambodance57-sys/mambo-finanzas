@@ -3,6 +3,7 @@
 const SCOPE_KEY = 'mf.wallet';
 const THEME_KEY = 'mf.theme';
 const ALERT_KEY = 'mf.alert';
+const ACADEMIA_KEY = 'mf.academia';
 
 export const SCOPES = ['Personal', 'Academia'];
 export const ALERT_LEVELS = [0.5, 0.6, 0.75, 0.9];
@@ -15,13 +16,22 @@ const read = (k) => {
   }
 };
 
-export const getScope = () => (SCOPES.includes(read(SCOPE_KEY)) ? read(SCOPE_KEY) : 'Personal');
+export const getAcademia = () => read(ACADEMIA_KEY) !== 'off';
+
+export const visibleScopes = () => (getAcademia() ? SCOPES : ['Personal']);
+
+export const getScope = () => (visibleScopes().includes(read(SCOPE_KEY)) ? read(SCOPE_KEY) : 'Personal');
 
 // Cambia el libro activo y avisa a las pantallas. No hace nada si ya era ese.
 export function setScope(name) {
-  if (!SCOPES.includes(name) || name === getScope()) return;
+  if (!visibleScopes().includes(name) || name === getScope()) return;
   localStorage.setItem(SCOPE_KEY, name);
   document.dispatchEvent(new CustomEvent('scopechange', { detail: { scope: name } }));
+}
+
+export function setAcademia(on) {
+  localStorage.setItem(ACADEMIA_KEY, on ? 'on' : 'off');
+  document.dispatchEvent(new CustomEvent('scopechange', { detail: { scope: getScope() } }));
 }
 
 export function getTheme() {

@@ -4,7 +4,7 @@ import { getUser, signIn, signOut, verifyCode } from './supabase.js';
 import { isOnline, syncToServer, syncFromServer } from './sync.js';
 import { WALLET_IDS, getCategoriesByWallet, deleteCategory } from './categories.js';
 import { getTransactions } from './transactions.js';
-import { ALERT_LEVELS, getAlert, getScope, getTheme, setAlert, setTheme } from './prefs.js';
+import { ALERT_LEVELS, getAcademia, getAlert, getScope, getTheme, setAcademia, setAlert, setTheme } from './prefs.js';
 import { categoryForm } from './category-form.js';
 import { scopeBar, toast } from './ui.js';
 
@@ -70,6 +70,10 @@ async function preferences() {
       h('section', { class: 'panel' },
         h('h2', {}, 'Apariencia'),
         choice('Tema', [['light', 'Claro'], ['dark', 'Oscuro']], getTheme(), (v) => { setTheme(v); paint(); })),
+      h('section', { class: 'panel' },
+        h('h2', {}, 'Libros'),
+        h('p', {}, 'Academia es para la escuela de baile. Si no la usas, ocúltala y verás sólo tus gastos personales.'),
+        choice('Libros visibles', [[true, 'Personal y Academia'], [false, 'Solo Personal']], getAcademia(), (v) => { setAcademia(v); paint(); })),
       h('section', { class: 'panel' },
         h('h2', {}, 'Alerta de presupuesto'),
         h('p', {}, 'Avisa cuando una categoría llega a este porcentaje de su límite.'),
