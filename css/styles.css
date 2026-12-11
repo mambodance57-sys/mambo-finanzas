@@ -33,7 +33,7 @@
 html { background: var(--bg); }
 body {
   margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: -apple-system, 'SF Pro Rounded', 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 15px; line-height: 1.4; -webkit-font-smoothing: antialiased; transition: background 0.4s;
 }
 body.sheet-open { overflow: hidden; }
@@ -86,6 +86,7 @@ input::placeholder { color: var(--faint); }
 .hero { padding: 4px 2px 0; }
 .hero-label { font-size: 13px; font-weight: 700; color: var(--dim); }
 .hero-amount { display: block; font-size: 44px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.hero-amount .q { font-size: 20px; font-weight: 700; color: var(--dim); margin-right: 3px; }
 .hero-stats { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 16px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--pill); font-size: 13px; font-weight: 700; }
 .pill.ink { background: var(--ink); color: var(--inkfg); }

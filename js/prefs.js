@@ -27,7 +27,7 @@ export function setScope(name) {
 export function getTheme() {
   const saved = read(THEME_KEY);
   if (saved === 'light' || saved === 'dark') return saved;
-  return globalThis.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  return 'light'; // el diseño aprobado es claro; el usuario puede cambiarlo en Ajustes
 }
 
 export function applyTheme(theme = getTheme()) {

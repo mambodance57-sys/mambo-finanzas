@@ -98,6 +98,12 @@ function wireLens() {
   }, true);
 }
 
+// Cifra grande con la Q pequeña delante, como en el prototipo.
+function bigQ(n) {
+  const [sign, rest] = formatQ(n).startsWith('-') ? ['-', formatQ(n).slice(2)] : ['', formatQ(n).slice(1)];
+  return h('span', {}, sign, h('small', { class: 'q' }, 'Q'), rest);
+}
+
 let homeSel = null; // categoría de gasto elegida en el gráfico (filtra los recientes)
 
 export async function renderHome() {
@@ -159,7 +165,7 @@ export async function renderHome() {
     h('p', { class: 'month-label' }, `${MONTHS[now.getMonth()]} ${now.getFullYear()} · ${scope}`),
     h('section', { class: 'hero', 'aria-label': 'Resumen del mes' },
       h('span', { class: 'hero-label' }, 'Gastado este mes'),
-      h('strong', { class: 'hero-amount' }, formatQ(r.totalExpense)),
+      h('strong', { class: 'hero-amount' }, bigQ(r.totalExpense)),
       h('div', { class: 'hero-stats' },
         h('span', { class: 'pill ink' }, limits.length ? (left >= 0 ? `Quedan ${formatQ(left)}` : `Excedido ${formatQ(-left)}`) : 'Sin límites'),
         h('span', { class: 'pill soft' }, 'Ingresos ', h('b', {}, `+${formatQ(r.totalIncome)}`)),

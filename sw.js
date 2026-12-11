@@ -1,6 +1,6 @@
 // Service worker de MamboFinanzas: la app abre sin conexión.
 // Al publicar una versión nueva, sube el número de CACHE (así el shell se vuelve a descargar completo).
-const CACHE = 'mambo-finanzas-v4';
+const CACHE = 'mambo-finanzas-v5';
 const PREFIX = 'mambo-finanzas-';
 
 // Todo el shell. Si agregas un archivo a js/, agrégalo aquí (tests/sw.test.js falla si falta alguno).
